@@ -121,6 +121,17 @@
           <span class="lotus-line"></span>
         </div>
         <p id="story-tag" class="eyebrow">Chapter I</p>
+        <div class="story-controls-bar">
+          <div class="lang-switch" role="group" aria-label="Story Language">
+            <button id="btn-lang-en" class="lang-btn active" type="button">EN</button>
+            <button id="btn-lang-hi" class="lang-btn" type="button">हिन्दी</button>
+          </div>
+          <button id="btn-narrate-toggle" class="narrate-btn active" type="button" title="Toggle voice narration">
+            <span class="narrate-dot"></span>
+            <span id="narrate-label">Narrate: ON</span>
+          </button>
+          <button id="btn-narrate-replay" class="narrate-replay-btn" type="button" title="Replay narration">↻</button>
+        </div>
         <div class="story-portrait-wrap">
           <canvas id="story-portrait" width="144" height="144"></canvas>
         </div>
@@ -194,7 +205,7 @@
         </div>
         <p class="eyebrow">Dawn Over Suryagarh</p>
         <h2 class="story-title">The Fort Is Free</h2>
-        <p class="story-body">
+        <p id="victory-story" class="story-body">
           Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal.
           Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni
           Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya

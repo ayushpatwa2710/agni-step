@@ -78,6 +78,12 @@ const AgniAudio = (() => {
     return muted;
   }
 
+  function setDroneDuck(ducked) {
+    if (droneGain && ctx) {
+      droneGain.gain.setTargetAtTime(ducked ? 0.018 : 0.055, ctx.currentTime, 0.14);
+    }
+  }
+
   function noiseBuffer(duration = 0.25) {
     const c = ensureContext();
     const sampleRate = c.sampleRate;
@@ -235,6 +241,7 @@ const AgniAudio = (() => {
     setMuted,
     isMuted,
     toggleMute,
+    setDroneDuck,
     playJump,
     playDoubleJump,
     playWallJump,

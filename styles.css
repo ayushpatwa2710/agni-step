@@ -395,18 +395,120 @@ html, body {
 }
 
 .story-body {
+  font-family: Georgia, "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal", serif;
   font-size: 16px;
-  line-height: 1.65;
+  line-height: 1.7;
   color: var(--ivory);
   margin-bottom: 14px;
 }
 
 .story-quote {
+  font-family: Georgia, "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal", serif;
   font-size: 14px;
   font-style: italic;
   color: var(--gold);
   margin-bottom: 22px;
   opacity: 0.92;
+}
+
+.story-controls-bar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 4px auto 12px;
+}
+
+.lang-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(245, 185, 66, 0.35);
+}
+
+.lang-btn {
+  font-family: system-ui, "Noto Sans Devanagari", "Kohinoor Devanagari", sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.lang-btn.active {
+  background: linear-gradient(135deg, #f5b942 0%, #e06d2b 100%);
+  color: #1c0f08;
+}
+
+.narrate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(245, 185, 66, 0.3);
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.narrate-btn.active {
+  color: var(--gold-bright);
+  border-color: rgba(245, 185, 66, 0.6);
+  background: rgba(240, 109, 47, 0.16);
+}
+
+.narrate-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(203, 184, 154, 0.5);
+}
+
+.narrate-btn.active .narrate-dot {
+  background: #f5b942;
+  box-shadow: 0 0 8px rgba(245, 185, 66, 0.8);
+}
+
+.narrate-btn.speaking .narrate-dot {
+  background: #ff9c42;
+  animation: speakPulse 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes speakPulse {
+  from { transform: scale(0.85); opacity: 0.7; }
+  to { transform: scale(1.45); opacity: 1; }
+}
+
+.narrate-replay-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(245, 185, 66, 0.35);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--gold-bright);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.narrate-replay-btn:hover {
+  background: rgba(245, 185, 66, 0.2);
+  transform: rotate(-30deg);
 }
 
 .story-hint {

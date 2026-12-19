@@ -42,6 +42,11 @@
   const btnStoryBack = document.getElementById("btn-story-back");
   const btnStoryGo = document.getElementById("btn-story-go");
   const btnStorySkip = document.getElementById("btn-story-skip");
+  const btnLangEn = document.getElementById("btn-lang-en");
+  const btnLangHi = document.getElementById("btn-lang-hi");
+  const btnNarrateToggle = document.getElementById("btn-narrate-toggle");
+  const narrateLabel = document.getElementById("narrate-label");
+  const btnNarrateReplay = document.getElementById("btn-narrate-replay");
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMute = document.getElementById("btn-mute");
@@ -152,9 +157,128 @@
   function loadSave() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          best: parsed.best || {},
+          completed: parsed.completed || {},
+          storyLang: parsed.storyLang === "hi" ? "hi" : "en",
+          narrateEnabled: parsed.narrateEnabled !== false,
+        };
+      }
     } catch (_) {}
-    return { best: {}, completed: {} };
+    return { best: {}, completed: {}, storyLang: "en", narrateEnabled: true };
+  }
+
+  let storyLang = saveData.storyLang || "en";
+  let narrateEnabled = saveData.narrateEnabled !== false;
+  let lastSpoken = null;
+
+  function stopNarration() {
+    if (window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+    if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+    AgniAudio.setDroneDuck(false);
+  }
+
+  function pickVoice(lang) {
+    if (!window.speechSynthesis) return null;
+    const voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    if (lang === "hi") {
+      return (
+        voices.find((v) => v.lang && v.lang.toLowerCase() === "hi-in") ||
+        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("hi")) ||
+        null
+      );
+    }
+    return (
+      voices.find((v) => v.lang && v.lang.toLowerCase() === "en-in") ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) ||
+      null
+    );
+  }
+
+  function updateStoryControlsUI() {
+    if (btnLangEn) btnLangEn.classList.toggle("active", storyLang === "en");
+    if (btnLangHi) btnLangHi.classList.toggle("active", storyLang === "hi");
+    if (btnNarrateToggle) btnNarrateToggle.classList.toggle("active", narrateEnabled);
+    if (narrateLabel) {
+      if (storyLang === "hi") {
+        narrateLabel.textContent = narrateEnabled ? "स्वर: चालू" : "स्वर: बंद";
+      } else {
+        narrateLabel.textContent = narrateEnabled ? "Narrate: ON" : "Narrate: OFF";
+      }
+    }
+  }
+
+  function speakStory(text, lang, portrait) {
+    lastSpoken = { text, lang, portrait };
+    stopNarration();
+    if (!narrateEnabled || AgniAudio.isMuted() || !window.speechSynthesis || !text) return;
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
+      const voice = pickVoice(lang);
+      if (voice) utter.voice = voice;
+
+      // Subtle character voice tuning
+      if (portrait === "vikram") {
+        utter.pitch = 0.82;
+        utter.rate = lang === "hi" ? 0.9 : 0.88;
+      } else if (portrait === "tara") {
+        utter.pitch = 1.06;
+        utter.rate = lang === "hi" ? 0.98 : 0.96;
+      } else if (portrait === "sipahi" || portrait === "cannon") {
+        utter.pitch = 0.88;
+        utter.rate = lang === "hi" ? 0.94 : 0.92;
+      } else if (portrait === "archer") {
+        utter.pitch = 0.95;
+        utter.rate = lang === "hi" ? 0.95 : 0.94;
+      } else {
+        utter.pitch = 0.94;
+        utter.rate = lang === "hi" ? 0.92 : 0.9;
+      }
+
+      utter.onstart = () => {
+        if (btnNarrateToggle) btnNarrateToggle.classList.add("speaking");
+        AgniAudio.setDroneDuck(true);
+      };
+      utter.onend = () => {
+        if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+        AgniAudio.setDroneDuck(false);
+      };
+      utter.onerror = () => {
+        if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+        AgniAudio.setDroneDuck(false);
+      };
+      window.speechSynthesis.speak(utter);
+    } catch (_) {}
+  }
+
+  function setStoryLang(lang) {
+    storyLang = lang === "hi" ? "hi" : "en";
+    saveData.storyLang = storyLang;
+    persistSave();
+    updateStoryControlsUI();
+    if (mode === "story") {
+      renderStoryScene();
+    } else if (mode === "clear") {
+      const outro = storyLang === "hi" && chapter.storyOutroHi ? chapter.storyOutroHi : chapter.storyOutro;
+      document.getElementById("clear-story").textContent = outro;
+      speakStory(outro, storyLang, "beacon");
+    } else if (mode === "victory") {
+      const vicEl = document.getElementById("victory-story");
+      const vicText =
+        storyLang === "hi"
+          ? "टूटे दर्पणों के बीच राव विक्रम की लौह पताका गिर चुकी है। तारा सुनहरे गुंबद पर चढ़कर अग्नि कटार से राजमशाल प्रज्वलित करती है। एक ही घड़ी में पहाड़ी कबीले खुले द्वारों से भीतर आते हैं, महाराजा सूर्यदेव भोर के प्रकाश में लौटते हैं, और सूर्यगढ़ अमर रहता है।"
+          : "Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal. Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya Dev steps back into dawn's warm light, and Suryagarh endures.";
+      if (vicEl) vicEl.textContent = vicText;
+      speakStory(vicText, storyLang, "beacon");
+    }
   }
 
   function persistSave() {
@@ -542,6 +666,7 @@
 
   function showTitle() {
     mode = "title";
+    stopNarration();
     hideAllOverlays();
     hud.classList.add("hidden");
     bossHud.classList.add("hidden");
@@ -551,6 +676,7 @@
 
   function showLevelSelect() {
     mode = "levels";
+    stopNarration();
     hideAllOverlays();
     levelGrid.innerHTML = "";
     CHAPTERS.forEach((ch, idx) => {
@@ -940,20 +1066,27 @@
     const scene = storyQueue[storyIndex];
     if (!scene) return;
     const isLast = storyIndex === storyQueue.length - 1;
+    const isHi = storyLang === "hi";
+    const speaker = isHi && scene.speakerHi ? scene.speakerHi : scene.speaker;
+    const title = isHi && scene.titleHi ? scene.titleHi : scene.title;
+    const text = isHi && scene.textHi ? scene.textHi : scene.text;
+    const quote = isHi && scene.quoteHi ? scene.quoteHi : (scene.quote || "");
+
     document.getElementById("story-numeral").textContent = scene.isPrologue ? "✺" : chapter.numeral;
-    document.getElementById("story-tag").textContent = `${scene.speaker}${tapasya ? " · Tapasya Mode" : ""}`;
-    document.getElementById("story-title").textContent = scene.title;
+    document.getElementById("story-tag").textContent = `${speaker}${tapasya ? (isHi ? " · तपस्या मोड" : " · Tapasya Mode") : ""}`;
+    document.getElementById("story-title").textContent = title;
     const diffEl = document.getElementById("story-difficulty");
     if (scene.isPrologue) {
       diffEl.classList.add("hidden");
     } else {
       diffEl.classList.remove("hidden");
-      diffEl.textContent = `Difficulty: ${chapter.difficulty}`;
+      diffEl.textContent = isHi ? `कठिनाई: ${chapter.difficulty}` : `Difficulty: ${chapter.difficulty}`;
       diffEl.className = `difficulty-pill${chapter.brutal ? " brutal" : ""}`;
     }
-    document.getElementById("story-text").textContent = scene.text;
-    document.getElementById("story-quote").textContent = scene.quote || "";
+    document.getElementById("story-text").textContent = text;
+    document.getElementById("story-quote").textContent = quote;
     renderStoryPortrait(scene.portrait || "tara");
+    updateStoryControlsUI();
 
     // Progress dots
     if (storyDots) {
@@ -965,8 +1098,18 @@
       });
     }
 
-    if (btnStoryBack) btnStoryBack.classList.toggle("hidden", storyIndex === 0);
-    btnStoryGo.textContent = isLast ? "Enter Chapter" : "Continue →";
+    if (btnStoryBack) {
+      btnStoryBack.classList.toggle("hidden", storyIndex === 0);
+      btnStoryBack.textContent = isHi ? "पीछे" : "Back";
+    }
+    btnStoryGo.textContent = isLast
+      ? (isHi ? "अध्याय आरंभ करें" : "Enter Chapter")
+      : (isHi ? "आगे बढ़ें →" : "Continue →");
+    if (btnStorySkip) btnStorySkip.textContent = isHi ? "कथा छोड़ें" : "Skip Story";
+
+    // Speak the current story beat aloud in the chosen language
+    const spoken = quote ? `${title}. ${text} ${quote}` : `${title}. ${text}`;
+    speakStory(spoken, storyLang, scene.portrait || "tara");
   }
 
   function showStoryIntro(includePrologue = false) {
@@ -1018,6 +1161,7 @@
 
   function startPlaying() {
     mode = "playing";
+    stopNarration();
     hideAllOverlays();
     hud.classList.remove("hidden");
     resize();
@@ -1059,19 +1203,28 @@
 
     if (chapterIdx === CHAPTERS.length - 1) {
       mode = "victory";
+      const vicEl = document.getElementById("victory-story");
+      const vicText =
+        storyLang === "hi"
+          ? "टूटे दर्पणों के बीच राव विक्रम की लौह पताका गिर चुकी है। तारा सुनहरे गुंबद पर चढ़कर अग्नि कटार से राजमशाल प्रज्वलित करती है। एक ही घड़ी में पहाड़ी कबीले खुले द्वारों से भीतर आते हैं, महाराजा सूर्यदेव भोर के प्रकाश में लौटते हैं, और सूर्यगढ़ अमर रहता है।"
+          : "Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal. Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya Dev steps back into dawn's warm light, and Suryagarh endures.";
+      if (vicEl) vicEl.textContent = vicText;
       document.getElementById("vic-time").textContent = fmtTime(totalTime);
       document.getElementById("vic-deaths").textContent = String(totalDeaths);
       document.getElementById("vic-shards").textContent = `${totalShardsCollected}/${totalShardsPossible}`;
       victoryOverlay.classList.remove("hidden");
+      speakStory(vicText, storyLang, "beacon");
     } else {
       mode = "clear";
+      const outroText = storyLang === "hi" && chapter.storyOutroHi ? chapter.storyOutroHi : chapter.storyOutro;
       document.getElementById("clear-eyebrow").textContent = `Chapter ${chapter.numeral} Cleared`;
       document.getElementById("clear-title").textContent = chapter.title;
-      document.getElementById("clear-story").textContent = chapter.storyOutro;
+      document.getElementById("clear-story").textContent = outroText;
       document.getElementById("clear-time").textContent = fmtTime(chapterTime);
       document.getElementById("clear-deaths").textContent = String(chapterDeaths);
       document.getElementById("clear-shards").textContent = `${collectedHere}/${shards.length}`;
       clearOverlay.classList.remove("hidden");
+      speakStory(outroText, storyLang, "beacon");
     }
   }
 
@@ -3310,6 +3463,7 @@
 
     if (code === "KeyM") {
       const m = AgniAudio.toggleMute();
+      if (m) stopNarration();
       btnMute.textContent = m ? "🔇" : "🔊";
       return;
     }
@@ -3387,6 +3541,26 @@
   if (btnStoryBack) btnStoryBack.addEventListener("click", prevStory);
   btnStoryGo.addEventListener("click", advanceStory);
   if (btnStorySkip) btnStorySkip.addEventListener("click", startPlaying);
+  if (btnLangEn) btnLangEn.addEventListener("click", () => setStoryLang("en"));
+  if (btnLangHi) btnLangHi.addEventListener("click", () => setStoryLang("hi"));
+  if (btnNarrateToggle) {
+    btnNarrateToggle.addEventListener("click", () => {
+      narrateEnabled = !narrateEnabled;
+      saveData.narrateEnabled = narrateEnabled;
+      persistSave();
+      updateStoryControlsUI();
+      if (narrateEnabled && lastSpoken) {
+        speakStory(lastSpoken.text, lastSpoken.lang, lastSpoken.portrait);
+      } else {
+        stopNarration();
+      }
+    });
+  }
+  if (btnNarrateReplay) {
+    btnNarrateReplay.addEventListener("click", () => {
+      if (lastSpoken) speakStory(lastSpoken.text, lastSpoken.lang, lastSpoken.portrait);
+    });
+  }
   btnNextLevel.addEventListener("click", () => {
     loadChapter(chapterIdx + 1, false);
     showStoryIntro(false);
@@ -3397,6 +3571,7 @@
   });
   btnMute.addEventListener("click", () => {
     const m = AgniAudio.toggleMute();
+    if (m) stopNarration();
     btnMute.textContent = m ? "🔇" : "🔊";
   });
   btnRestart.addEventListener("click", () => {
