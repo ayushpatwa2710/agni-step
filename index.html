@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Agni Step — Siege of Suryagarh</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Minimal In-Game HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-left">
+        <div class="hud-pill level-badge">
+          <span class="diya-dot"></span>
+          <span id="hud-level">I · Bazaar</span>
+        </div>
+        <div id="hud-hearts" class="hud-pill hearts-pill" title="Vitality">
+          <span class="heart-flame full"></span>
+          <span class="heart-flame full"></span>
+          <span class="heart-flame full"></span>
+        </div>
+        <div class="hud-pill" title="Deaths">
+          <span class="hud-icon">☠</span>
+          <span id="hud-deaths">0</span>
+        </div>
+        <div class="hud-pill" title="Speedrun Timer">
+          <span class="hud-icon">⧗</span>
+          <span id="hud-timer">00:00.0</span>
+        </div>
+        <div class="hud-pill" title="Royal Lore Shards">
+          <span class="hud-icon spark-icon">❖</span>
+          <span id="hud-shards">0/0</span>
+        </div>
+        <div id="hud-mode-badge" class="hud-pill mode-badge hidden">TAPASYA</div>
+      </div>
+
+      <div class="hud-center">
+        <div class="dash-orb-wrap" title="Agni Dash (Shift / X / K)">
+          <div id="hud-dash-orb" class="dash-orb ready"></div>
+          <span class="dash-label">AGNI</span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <button id="btn-mute" class="icon-btn" title="Toggle Sound (M)">🔊</button>
+        <button id="btn-restart" class="icon-btn" title="Restart Chapter (R)">↺</button>
+        <button id="btn-pause" class="icon-btn" title="Pause (Esc / P)">❚❚</button>
+      </div>
+    </div>
+
+    <!-- Boss Health Bar -->
+    <div id="boss-hud" class="boss-hud hidden">
+      <div class="boss-name-row">
+        <span class="boss-title">RAO VIKRAM</span>
+        <span id="boss-phase-tag" class="boss-phase">Iron Commander</span>
+      </div>
+      <div class="boss-bar-track">
+        <div id="boss-bar-fill" class="boss-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Title Screen Overlay -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-card ornate-frame">
+        <div class="ornament-top">
+          <span class="lotus-line"></span>
+          <span class="lotus-glyph">✺</span>
+          <span class="lotus-line"></span>
+        </div>
+        <p class="eyebrow">A Tale of Rajputana</p>
+        <h1 class="game-title">AGNI STEP</h1>
+        <p class="subtitle">Siege of Suryagarh</p>
+
+        <div class="title-actions">
+          <button id="btn-play" class="btn-primary">Begin Journey</button>
+          <button id="btn-levels" class="btn-secondary">Select Chapter</button>
+        </div>
+
+        <label class="tapasya-toggle" title="1-hit death, zero checkpoints & faster enemy volleys">
+          <input type="checkbox" id="chk-tapasya" />
+          <span class="toggle-track"></span>
+          <span class="toggle-text">
+            <strong>Tapasya Mode</strong>
+            <small>1 life · No checkpoints · Brutal volleys</small>
+          </span>
+        </label>
+
+        <div class="controls-strip">
+          <span><kbd>A</kbd><kbd>D</kbd> Move</span>
+          <span><kbd>Space</kbd>/<kbd>W</kbd> Jump &amp; Wall-Jump</span>
+          <span><kbd>J</kbd>/<kbd>Z</kbd>/<kbd>Click</kbd> Kataar Slash</span>
+          <span><kbd>Shift</kbd>/<kbd>X</kbd> Agni Dash</span>
+          <span><kbd>R</kbd> Restart</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Select Overlay -->
+    <div id="levels-overlay" class="overlay hidden">
+      <div class="modal-card ornate-frame">
+        <div class="modal-header">
+          <p class="eyebrow">Chronicles of Suryagarh</p>
+          <h2>Choose Your Chapter</h2>
+        </div>
+        <div id="level-grid" class="level-grid"></div>
+        <div class="modal-footer">
+          <button id="btn-levels-back" class="btn-secondary">Back</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story Scroll Interlude Overlay -->
+    <div id="story-overlay" class="overlay hidden">
+      <div class="story-card ornate-frame">
+        <div class="ornament-top">
+          <span class="lotus-line"></span>
+          <span id="story-numeral" class="lotus-glyph">I</span>
+          <span class="lotus-line"></span>
+        </div>
+        <p id="story-tag" class="eyebrow">Chapter I</p>
+        <h2 id="story-title" class="story-title">The Old Bazaar</h2>
+        <p id="story-difficulty" class="difficulty-pill">Difficulty: Initiates</p>
+        <p id="story-text" class="story-body"></p>
+        <p id="story-quote" class="story-quote"></p>
+        <div class="story-actions">
+          <button id="btn-story-go" class="btn-primary">Enter Chapter</button>
+        </div>
+        <p class="story-hint">Press Space, Enter, or click to continue</p>
+      </div>
+    </div>
+
+    <!-- Level Complete Banner Overlay -->
+    <div id="clear-overlay" class="overlay hidden">
+      <div class="story-card ornate-frame">
+        <div class="ornament-top">
+          <span class="lotus-line"></span>
+          <span class="lotus-glyph diya-glow">✦</span>
+          <span class="lotus-line"></span>
+        </div>
+        <p id="clear-eyebrow" class="eyebrow">Gate Breached</p>
+        <h2 id="clear-title" class="story-title">Beacon Lit</h2>
+        <p id="clear-story" class="story-body"></p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">Time</span>
+            <span id="clear-time" class="stat-value">00:00.0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Deaths</span>
+            <span id="clear-deaths" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Lore Shards</span>
+            <span id="clear-shards" class="stat-value">0/0</span>
+          </div>
+        </div>
+        <div class="story-actions">
+          <button id="btn-next-level" class="btn-primary">Next Chapter</button>
+          <button id="btn-retry-level" class="btn-secondary">Replay</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="modal-card compact ornate-frame">
+        <p class="eyebrow">Breath Held</p>
+        <h2>Paused</h2>
+        <div class="pause-actions">
+          <button id="btn-resume" class="btn-primary">Resume</button>
+          <button id="btn-pause-restart" class="btn-secondary">Restart Chapter</button>
+          <button id="btn-pause-levels" class="btn-secondary">Select Chapter</button>
+          <button id="btn-pause-title" class="btn-secondary">Title Screen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final Victory Epilogue Overlay -->
+    <div id="victory-overlay" class="overlay hidden">
+      <div class="story-card ornate-frame victory-card">
+        <div class="ornament-top">
+          <span class="lotus-line"></span>
+          <span class="lotus-glyph diya-glow">✺</span>
+          <span class="lotus-line"></span>
+        </div>
+        <p class="eyebrow">Dawn Over Suryagarh</p>
+        <h2 class="story-title">The Fort Is Free</h2>
+        <p class="story-body">
+          Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal.
+          Tara climbs to the golden cupola and ignites the royal signal beacon. Below, from
+          the bazaar awnings to the Chand stepwell, drumbeats answer in dawn's warm light —
+          Suryagarh endures.
+        </p>
+        <div class="stats-row">
+          <div class="stat-box">
+            <span class="stat-label">Total Time</span>
+            <span id="vic-time" class="stat-value">00:00.0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Total Deaths</span>
+            <span id="vic-deaths" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Lore Shards</span>
+            <span id="vic-shards" class="stat-value">0/0</span>
+          </div>
+        </div>
+        <div class="story-actions">
+          <button id="btn-vic-replay" class="btn-primary">Play Again</button>
+          <button id="btn-vic-title" class="btn-secondary">Return to Title</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lore Shard / Checkpoint Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Lore Shard Popup Card -->
+    <div id="lore-toast" class="lore-toast hidden">
+      <span class="lore-kicker">❖ Royal Seal Found</span>
+      <span id="lore-text" class="lore-copy"></span>
+    </div>
+
+    <!-- Touch Controls (Mobile / Narrow Viewports) -->
+    <div id="touch-controls" class="touch-controls hidden">
+      <div class="touch-left">
+        <button id="touch-l" class="touch-btn" aria-label="Left">◀</button>
+        <button id="touch-r" class="touch-btn" aria-label="Right">▶</button>
+      </div>
+      <div class="touch-right">
+        <button id="touch-slash" class="touch-btn touch-slash" aria-label="Slash">⚔</button>
+        <button id="touch-dash" class="touch-btn touch-dash" aria-label="Dash">✦</button>
+        <button id="touch-jump" class="touch-btn touch-jump" aria-label="Jump">▲</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js"></script>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
