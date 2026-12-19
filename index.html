@@ -121,14 +121,20 @@
           <span class="lotus-line"></span>
         </div>
         <p id="story-tag" class="eyebrow">Chapter I</p>
+        <div class="story-portrait-wrap">
+          <canvas id="story-portrait" width="144" height="144"></canvas>
+        </div>
         <h2 id="story-title" class="story-title">The Old Bazaar</h2>
         <p id="story-difficulty" class="difficulty-pill">Difficulty: Initiates</p>
         <p id="story-text" class="story-body"></p>
         <p id="story-quote" class="story-quote"></p>
+        <div id="story-dots" class="story-dots" aria-hidden="true"></div>
         <div class="story-actions">
-          <button id="btn-story-go" class="btn-primary">Enter Chapter</button>
+          <button id="btn-story-back" class="btn-secondary hidden">Back</button>
+          <button id="btn-story-go" class="btn-primary">Continue</button>
+          <button id="btn-story-skip" class="btn-ghost">Skip Story</button>
         </div>
-        <p class="story-hint">Press Space, Enter, or click to continue</p>
+        <p class="story-hint">Press Space or Enter to continue · ← to go back</p>
       </div>
     </div>
 
@@ -190,9 +196,9 @@
         <h2 class="story-title">The Fort Is Free</h2>
         <p class="story-body">
           Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal.
-          Tara climbs to the golden cupola and ignites the royal signal beacon. Below, from
-          the bazaar awnings to the Chand stepwell, drumbeats answer in dawn's warm light —
-          Suryagarh endures.
+          Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni
+          Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya
+          Dev steps back into dawn's warm light, and Suryagarh endures.
         </p>
         <div class="stats-row">
           <div class="stat-box">

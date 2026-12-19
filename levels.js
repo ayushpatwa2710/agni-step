@@ -1,6 +1,31 @@
 // Five handcrafted chapters for Agni Step — Siege of Suryagarh
 // World coordinates: Y increases downward. Safe ground baseline ~ y=560..620.
 
+// Overarching campaign prologue shown before Chapter I when beginning a journey
+const PROLOGUE_SCENES = [
+  {
+    speaker: "Chronicle of Suryagarh · I",
+    title: "The Night of Iron Gates",
+    portrait: "beacon",
+    text: "For three centuries the signal beacon atop Suryagarh burned at dawn, calling the hill clans to peace. Tonight, at dusk, the flame went dark. General Rao Vikram turned the fort's cannons inward, imprisoned Maharaja Surya Dev, and locked every gate in iron.",
+    quote: "“A kingdom does not fall to arrows alone — it falls when the lamp at the summit is snuffed.”",
+  },
+  {
+    speaker: "Chronicle of Suryagarh · II",
+    title: "The Ember Decree",
+    portrait: "tara",
+    text: "Before the coup closed around the inner court, the imprisoned Maharaja entrusted his swiftest messenger, Tara, with a sacred signet and the Agni Kataar — a dagger forged with embers from the royal beacon. With it, Tara can dash through fire and shatter steel.",
+    quote: "“Carry the spark to the Sheesh Mahal, Tara. Light the dome, and the valleys will march.”",
+  },
+  {
+    speaker: "Rao Vikram · Usurper",
+    title: "A Fort Sealed in Shadow",
+    portrait: "vikram",
+    text: "Rao Vikram's sipahis now patrol every bazaar, stepwell, and battlement. “No courier leaves the market alive,” he swore before the iron banners. To free the Maharaja and break the siege, Tara must climb from the lower awnings to the Mirror Palace before sunrise.",
+    quote: "“Five gates stand between a messenger and my throne. Not one of them yields to mercy.”",
+  },
+];
+
 const CHAPTERS = [
   // =========================================================================
   // CHAPTER I — THE OLD BAZAAR
@@ -16,6 +41,22 @@ const CHAPTERS = [
     storyIntro:
       "At dusk the rebel commander Rao Vikram sealed the gates of Suryagarh. While soldiers patrol the lantern-lit bazaar below, royal messenger Tara slips across the silk awnings to carry the Maharaja's decree toward the palace fort.",
     storyQuote: "“When the streets close to honest feet, the rooftops remember how to run.”",
+    storyScenes: [
+      {
+        speaker: "Chapter I · The Old Bazaar",
+        title: "Trapped Beneath the Awnings",
+        portrait: "sipahi",
+        text: "Suryagarh's spice market is usually alive with drums and marigold sellers. Tonight, overturned carts and iron spears block the square. Vikram's sipahis are hunting door to door for the Maharaja's missing messenger.",
+        quote: "“Double the torches on the south gate! Find the girl with the saffron dupatta!”",
+      },
+      {
+        speaker: "Tara · Royal Messenger",
+        title: "Above the Spears",
+        portrait: "tara",
+        text: "I can't fight a garrison in the open street — but I grew up running these rooftops. Bounce off the silk awnings, slip past the sipahi patrols, and reach the hidden archway leading down into Chand Stepwell.",
+        quote: "“When the streets close to honest feet, the rooftops remember how to run.”",
+      },
+    ],
     storyOutro:
       "Behind you, the iron gate clangs shut. The first sipahis lie defeated among spilled marigolds, and the cool mist of Chand Stepwell breathes ahead.",
     width: 2880,
@@ -96,6 +137,22 @@ const CHAPTERS = [
     storyIntro:
       "Rain drifts down the symmetrical stairs of Chand Baori. Below the emerald water lie forgotten corridors — and above, swinging iron censers and crossbow sentries guard the only stair climbing to the havelis.",
     storyQuote: "“Count the breath between the falling drops; strike before the bowstring sings.”",
+    storyScenes: [
+      {
+        speaker: "Chapter II · Chand Stepwell",
+        title: "The Sunken Passage",
+        portrait: "archer",
+        text: "Slipping past the bazaar gate brings you into the echoing depths of Chand Stepwell. Rain pours down the carved stone tiers while Vikram's fire-arrow sentries watch the ledges above the dark emerald pool.",
+        quote: "“Hold the narrow stair. Nothing climbs out of the well without taking a bolt.”",
+      },
+      {
+        speaker: "Tara · Royal Messenger",
+        title: "Through Rain & Iron",
+        portrait: "tara",
+        text: "The loyal captains who resisted Vikram were dragged down these very stairs. Climb the shaft by wall-jumping, time the swinging censers, and ride the rising lifts to the noble quarter above.",
+        quote: "“Count the breath between the falling drops; strike before the bowstring sings.”",
+      },
+    ],
     storyOutro:
       "Soaked in monsoon rain, Tara emerges onto a painted balcony bathed in saffron twilight. The haveli rooftops stretch like embers toward the fort.",
     width: 3140,
@@ -187,6 +244,22 @@ const CHAPTERS = [
     storyIntro:
       "Marigold garlands whip across the gilded balconies of the noble quarter. Here Vikram's archers hold the high terraces while moving timber palanquins sway over empty alleys. Keep your dash charged — hesitation invites steel.",
     storyQuote: "“Leap where the lanterns burn brightest, and trust the ember in your sleeve.”",
+    storyScenes: [
+      {
+        speaker: "Chapter III · The Haveli Rooftops",
+        title: "Silence Over the Courtyards",
+        portrait: "archer",
+        text: "From the stepwell you surface among the gilded havelis of the noble quarter. Behind bolted jharokha shutters, families wait in the dark as Vikram's sentries string fire-arrows between the balconies.",
+        quote: "“Keep the lanterns lit — if she dashes across the roofs, burn her shadow down.”",
+      },
+      {
+        speaker: "Tara · Royal Messenger",
+        title: "Lanterns of the Ember Path",
+        portrait: "tara",
+        text: "Every red paper lantern above the chasms carries a flicker of beacon oil. Slash or strike through them to recharge the Agni Dash, ride the swaying palanquins, and reach the outer storm wall of Suryagarh.",
+        quote: "“Leap where the lanterns burn brightest, and trust the ember in your sleeve.”",
+      },
+    ],
     storyOutro:
       "The noble roofs drop behind you into glowing dusk. Rising straight out of the storm clouds ahead are the massive sandstone bastions of Suryagarh Fort.",
     width: 3480,
@@ -278,6 +351,22 @@ const CHAPTERS = [
     storyIntro:
       "Thunder fractures the sky above the great fort wall. Crosswinds howl across narrow battlements lined with bronze cannons and veteran guards. Every misstep drops straight into the flooded moat — show no mercy.",
     storyQuote: "“The ramparts ask nothing of your courage until the wind steals your footing.”",
+    storyScenes: [
+      {
+        speaker: "Chapter IV · Ramparts of Suryagarh",
+        title: "The Turning of the Cannons",
+        portrait: "cannon",
+        text: "Monsoon thunder splits the sky over the fortress crest. Vikram has dragged the bronze siege cannons onto the parapets, aiming them not at foreign armies — but straight at the Maharaja's inner palace.",
+        quote: "“Light the fuses on my mark! No soul reaches the mirror doors tonight.”",
+      },
+      {
+        speaker: "Tara · Royal Messenger",
+        title: "Against the Gale",
+        portrait: "tara",
+        text: "The headwind tears at my scarf and threatens every leap across the crumbling stone. Deflect fire-arrows with the Kataar, dodge the booming cannon arcs, and break through to the doors of the Sheesh Mahal.",
+        quote: "“The ramparts ask nothing of your courage until the wind steals your footing.”",
+      },
+    ],
     storyOutro:
       "You slip past the last thunderous battery and pry open the lotus-etched doors of the Sheesh Mahal. Inside waits Rao Vikram.",
     width: 3760,
@@ -373,6 +462,29 @@ const CHAPTERS = [
     storyIntro:
       "A thousand inlaid mirrors throw back your flickering shadow. Across the marble approach waits Rao Vikram, Iron Commander of the coup. Dodge his talwar charges, leap his crimson shockwaves, and shatter his guard to light the signal beacon!",
     storyQuote: "“One lamp can undo an army of shadows — if the hand that holds it does not tremble.”",
+    storyScenes: [
+      {
+        speaker: "Chapter V · Sheesh Mahal",
+        title: "The Hall of a Thousand Mirrors",
+        portrait: "beacon",
+        text: "Inside the palace cupola, endless inlaid mirrors reflect lightning and ember-light. Just beyond the final marble span stands the dark signal beacon — the last hope of Suryagarh before dawn breaks.",
+        quote: "“Ignite the flame atop the glass, and every valley from here to the Aravallis will answer.”",
+      },
+      {
+        speaker: "Rao Vikram · Iron Commander",
+        title: "The Traitor's Stand",
+        portrait: "vikram",
+        text: "Steel rings against marble as Rao Vikram steps between you and the beacon. “A courier thinks she can undo a siege with a spark? My blade broke three captains on this very floor. Come, little ember — let us see how bright you burn!”",
+        quote: "“Your Maharaja clings to old vows. Strength rules Suryagarh now.”",
+      },
+      {
+        speaker: "Tara · Royal Messenger",
+        title: "For Suryagarh",
+        portrait: "tara",
+        text: "His great-talwar charges carry fury, and when wounded his fury shakes the marble floor with crimson waves. Wait for the telegraph, dash through his lunge, pogo above his slams, and strike until the iron banner falls.",
+        quote: "“One lamp can undo an army of shadows — if the hand that holds it does not tremble.”",
+      },
+    ],
     storyOutro:
       "Rao Vikram kneels amid shattered glass and dimming embers. The crown of Suryagarh belongs to the dawn once more.",
     width: 2180,

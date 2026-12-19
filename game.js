@@ -24,6 +24,8 @@
   const levelsOverlay = document.getElementById("levels-overlay");
   const levelGrid = document.getElementById("level-grid");
   const storyOverlay = document.getElementById("story-overlay");
+  const storyPortrait = document.getElementById("story-portrait");
+  const storyDots = document.getElementById("story-dots");
   const clearOverlay = document.getElementById("clear-overlay");
   const pauseOverlay = document.getElementById("pause-overlay");
   const victoryOverlay = document.getElementById("victory-overlay");
@@ -37,7 +39,9 @@
   const btnPlay = document.getElementById("btn-play");
   const btnLevels = document.getElementById("btn-levels");
   const btnLevelsBack = document.getElementById("btn-levels-back");
+  const btnStoryBack = document.getElementById("btn-story-back");
   const btnStoryGo = document.getElementById("btn-story-go");
+  const btnStorySkip = document.getElementById("btn-story-skip");
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMute = document.getElementById("btn-mute");
@@ -564,26 +568,452 @@
       card.addEventListener("click", () => {
         AgniAudio.startDrone();
         loadChapter(idx, false);
-        showStoryIntro();
+        showStoryIntro(idx === 0 && !saveData.completed[0]);
       });
       levelGrid.appendChild(card);
     });
     levelsOverlay.classList.remove("hidden");
   }
 
-  function showStoryIntro() {
+  let storyQueue = [];
+  let storyIndex = 0;
+
+  function renderStoryPortrait(kind) {
+    if (!storyPortrait) return;
+    const p = storyPortrait.getContext("2d");
+    const W = storyPortrait.width;
+    const H = storyPortrait.height;
+    p.clearRect(0, 0, W, H);
+
+    // Subtle warm radial glow backdrop
+    const bg = p.createRadialGradient(W / 2, H * 0.44, 8, W / 2, H / 2, W * 0.56);
+    if (kind === "vikram") {
+      bg.addColorStop(0, "rgba(220, 38, 38, 0.38)");
+      bg.addColorStop(1, "rgba(20, 8, 16, 0.96)");
+    } else if (kind === "archer") {
+      bg.addColorStop(0, "rgba(96, 165, 250, 0.25)");
+      bg.addColorStop(1, "rgba(16, 18, 32, 0.96)");
+    } else if (kind === "cannon") {
+      bg.addColorStop(0, "rgba(249, 115, 22, 0.34)");
+      bg.addColorStop(1, "rgba(20, 12, 16, 0.96)");
+    } else if (kind === "beacon") {
+      bg.addColorStop(0, "rgba(255, 225, 130, 0.45)");
+      bg.addColorStop(1, "rgba(24, 12, 22, 0.96)");
+    } else {
+      bg.addColorStop(0, "rgba(245, 185, 66, 0.34)");
+      bg.addColorStop(1, "rgba(26, 12, 22, 0.96)");
+    }
+    p.fillStyle = bg;
+    p.fillRect(0, 0, W, H);
+
+    p.save();
+    if (kind === "beacon") {
+      // Ornate sandstone cupola + signal brazier flame
+      p.translate(W / 2, H * 0.72);
+      p.fillStyle = "#4d2b24";
+      p.fillRect(-34, -8, 68, 22);
+      p.fillStyle = "#d99259";
+      p.fillRect(-38, -12, 76, 8);
+      p.fillStyle = "#2f1b1f";
+      p.beginPath();
+      p.moveTo(-24, -12);
+      p.lineTo(24, -12);
+      p.lineTo(18, -28);
+      p.lineTo(-18, -28);
+      p.closePath();
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2;
+      p.stroke();
+      // Multi-layered golden flame
+      const fg = p.createRadialGradient(0, -48, 4, 0, -48, 44);
+      fg.addColorStop(0, "rgba(255, 248, 200, 0.95)");
+      fg.addColorStop(0.5, "rgba(245, 158, 11, 0.5)");
+      fg.addColorStop(1, "transparent");
+      p.fillStyle = fg;
+      p.beginPath();
+      p.arc(0, -48, 44, 0, Math.PI * 2);
+      p.fill();
+      p.fillStyle = "#f97316";
+      p.beginPath();
+      p.moveTo(-20, -28);
+      p.quadraticCurveTo(-24, -56, 0, -82);
+      p.quadraticCurveTo(24, -56, 20, -28);
+      p.closePath();
+      p.fill();
+      p.fillStyle = "#ffe680";
+      p.beginPath();
+      p.moveTo(-10, -28);
+      p.quadraticCurveTo(-12, -48, 0, -68);
+      p.quadraticCurveTo(12, -48, 10, -28);
+      p.closePath();
+      p.fill();
+      p.fillStyle = "#fffbe6";
+      p.beginPath();
+      p.moveTo(-5, -28);
+      p.quadraticCurveTo(-4, -40, 0, -52);
+      p.quadraticCurveTo(4, -40, 5, -28);
+      p.closePath();
+      p.fill();
+    } else if (kind === "tara") {
+      p.translate(W / 2, H * 0.94);
+      p.scale(2.15, 2.15);
+      // Flowing scarf behind shoulder
+      p.strokeStyle = "#f06d2f";
+      p.lineWidth = 6;
+      p.lineCap = "round";
+      p.beginPath();
+      p.moveTo(-8, -22);
+      p.quadraticCurveTo(-24, -18, -32, -4);
+      p.stroke();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 1.6;
+      p.beginPath();
+      p.moveTo(-8, -24);
+      p.quadraticCurveTo(-23, -20, -31, -6);
+      p.stroke();
+      // Shoulders / angrakha tunic
+      p.fillStyle = "#9e2432";
+      p.beginPath();
+      p.moveTo(-18, 0);
+      p.lineTo(-12, -23);
+      p.lineTo(12, -23);
+      p.lineTo(18, 0);
+      p.closePath();
+      p.fill();
+      // Gold diagonal baldric & neckline
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2.4;
+      p.beginPath();
+      p.moveTo(-8, -23);
+      p.lineTo(8, -2);
+      p.moveTo(-5, -23);
+      p.lineTo(0, -14);
+      p.lineTo(5, -23);
+      p.stroke();
+      // Head
+      p.fillStyle = "#f0c8a0";
+      p.beginPath();
+      p.arc(0, -35, 11, 0, Math.PI * 2);
+      p.fill();
+      // Hair & bun
+      p.fillStyle = "#1b1117";
+      p.beginPath();
+      p.arc(-10, -38, 6, 0, Math.PI * 2);
+      p.fill();
+      p.beginPath();
+      p.arc(0, -38, 11.2, Math.PI * 0.92, Math.PI * 2.15);
+      p.fill();
+      // Gold maang tikka & bindi
+      p.fillStyle = "#f5b942";
+      p.fillRect(-1, -46, 2, 7);
+      p.beginPath();
+      p.arc(0, -39, 1.9, 0, Math.PI * 2);
+      p.fill();
+      p.fillStyle = "#b8323e";
+      p.beginPath();
+      p.arc(2.5, -36.5, 1.2, 0, Math.PI * 2);
+      p.fill();
+      // Eyes
+      p.fillStyle = "#1b1117";
+      p.fillRect(3, -34, 2.8, 2.2);
+      p.fillStyle = "#fff8d6";
+      p.fillRect(4.3, -34, 1.1, 1.1);
+      // Raised Agni Kataar blade glow
+      p.save();
+      p.translate(15, -18);
+      p.rotate(-0.4);
+      p.fillStyle = "#e5e7eb";
+      p.beginPath();
+      p.moveTo(0, -2);
+      p.lineTo(14, 0);
+      p.lineTo(0, 2.5);
+      p.closePath();
+      p.fill();
+      p.fillStyle = "#f59e0b";
+      p.fillRect(-2, -4, 3.2, 8);
+      p.restore();
+    } else if (kind === "vikram") {
+      p.translate(W / 2, H * 0.96);
+      p.scale(1.55, 1.55);
+      // Royal crimson cape
+      p.fillStyle = "#6e1420";
+      p.beginPath();
+      p.moveTo(-28, 0);
+      p.lineTo(-22, -42);
+      p.lineTo(22, -42);
+      p.lineTo(28, 0);
+      p.closePath();
+      p.fill();
+      // Armored torso & gold-trimmed pauldrons
+      p.fillStyle = "#2b2133";
+      p.fillRect(-22, -38, 44, 38);
+      p.fillStyle = "#3a2e44";
+      p.beginPath();
+      p.arc(-22, -32, 10, Math.PI * 0.6, Math.PI * 1.9);
+      p.arc(22, -32, 10, Math.PI * 1.1, Math.PI * 0.4);
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2.2;
+      p.strokeRect(-22, -38, 44, 38);
+      // Sun crest medallion
+      p.fillStyle = "#f5b942";
+      p.beginPath();
+      p.arc(0, -20, 6, 0, Math.PI * 2);
+      p.fill();
+      // Face & stern beard/moustache
+      p.fillStyle = "#d9a980";
+      p.beginPath();
+      p.arc(0, -52, 13, 0, Math.PI * 2);
+      p.fill();
+      p.fillStyle = "#1d141a";
+      p.beginPath();
+      p.arc(0, -49, 12.2, 0.15, Math.PI - 0.15);
+      p.fill();
+      // Curved moustache
+      p.strokeStyle = "#1a1216";
+      p.lineWidth = 3;
+      p.beginPath();
+      p.moveTo(-10, -49);
+      p.quadraticCurveTo(-4, -54, 0, -50);
+      p.quadraticCurveTo(4, -54, 10, -49);
+      p.stroke();
+      // Glowing amber-red eyes
+      p.fillStyle = "#fb923c";
+      p.fillRect(-7, -55, 4, 2.5);
+      p.fillRect(3, -55, 4, 2.5);
+      // Grand crowned turban
+      p.fillStyle = "#a32230";
+      p.beginPath();
+      p.ellipse(0, -64, 18, 11, 0, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2;
+      p.beginPath();
+      p.moveTo(-16, -63);
+      p.quadraticCurveTo(0, -70, 16, -63);
+      p.stroke();
+      // Sarpech jewel & feather plume
+      p.fillStyle = "#f5b942";
+      p.fillRect(-5, -76, 10, 10);
+      p.fillStyle = "#fde68a";
+      p.beginPath();
+      p.moveTo(2, -74);
+      p.quadraticCurveTo(18, -86, 20, -68);
+      p.quadraticCurveTo(10, -70, 2, -74);
+      p.fill();
+    } else if (kind === "sipahi") {
+      p.translate(W / 2, H * 0.96);
+      p.scale(1.85, 1.85);
+      p.fillStyle = "#8f2326";
+      p.fillRect(-16, -28, 32, 28);
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2;
+      p.beginPath();
+      p.moveTo(-16, -12);
+      p.lineTo(16, -12);
+      p.stroke();
+      // Round dhal shield
+      p.fillStyle = "#4d2722";
+      p.beginPath();
+      p.arc(-14, -14, 10, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 1.8;
+      p.stroke();
+      p.fillStyle = "#f5b942";
+      p.beginPath();
+      p.arc(-14, -14, 2, 0, Math.PI * 2);
+      p.fill();
+      // Face + Rajput moustache
+      p.fillStyle = "#e0b38a";
+      p.beginPath();
+      p.arc(0, -39, 10.5, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#1f1414";
+      p.lineWidth = 2.6;
+      p.beginPath();
+      p.moveTo(-8, -36);
+      p.quadraticCurveTo(-3, -40, 0, -37);
+      p.quadraticCurveTo(3, -40, 8, -36);
+      p.stroke();
+      p.fillStyle = "#1f1414";
+      p.fillRect(-5, -42, 2.5, 2);
+      p.fillRect(2.5, -42, 2.5, 2);
+      // Saffron wrapped turban + kalgi
+      p.fillStyle = "#d97706";
+      p.beginPath();
+      p.ellipse(0, -49, 14, 9, 0, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#fde68a";
+      p.lineWidth = 1.5;
+      p.beginPath();
+      p.moveTo(-12, -48);
+      p.quadraticCurveTo(0, -54, 12, -48);
+      p.stroke();
+      p.fillStyle = "#f5b942";
+      p.fillRect(-2, -60, 4, 6);
+    } else if (kind === "archer") {
+      p.translate(W / 2, H * 0.96);
+      p.scale(1.85, 1.85);
+      // Quiver behind back
+      p.fillStyle = "#5c3422";
+      p.save();
+      p.rotate(-0.28);
+      p.fillRect(-16, -42, 7, 24);
+      p.fillStyle = "#f97316";
+      p.fillRect(-15, -47, 2, 6);
+      p.fillRect(-12, -46, 2, 5);
+      p.restore();
+      // Indigo brigandine
+      p.fillStyle = "#2f2b4a";
+      p.fillRect(-14, -28, 28, 28);
+      p.strokeStyle = "#d97706";
+      p.lineWidth = 1.8;
+      p.strokeRect(-14, -28, 28, 28);
+      // Face
+      p.fillStyle = "#dcb08a";
+      p.beginPath();
+      p.arc(0, -39, 10, 0, Math.PI * 2);
+      p.fill();
+      p.fillStyle = "#1c1824";
+      p.fillRect(-4.5, -42, 2.6, 2);
+      p.fillRect(2, -42, 2.6, 2);
+      // Crimson wrapped turban
+      p.fillStyle = "#9f2b3a";
+      p.beginPath();
+      p.ellipse(0, -49, 13.5, 8.5, 0, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 1.4;
+      p.beginPath();
+      p.moveTo(-11, -48);
+      p.quadraticCurveTo(0, -53, 11, -48);
+      p.stroke();
+      // Bow + flaming arrow tip
+      p.strokeStyle = "#d97706";
+      p.lineWidth = 2.6;
+      p.beginPath();
+      p.arc(10, -24, 16, -1.0, 1.0);
+      p.stroke();
+      p.fillStyle = "#fde68a";
+      p.beginPath();
+      p.arc(24, -24, 3.2, 0, Math.PI * 2);
+      p.fill();
+    } else if (kind === "cannon") {
+      p.translate(W / 2, H * 0.66);
+      p.scale(1.65, 1.65);
+      // Timber carriage
+      p.fillStyle = "#523226";
+      p.fillRect(-26, 2, 52, 16);
+      // Bronze barrel
+      p.save();
+      p.rotate(-0.3);
+      p.fillStyle = "#332c3b";
+      p.fillRect(-20, -14, 48, 20);
+      p.fillStyle = "#d99259";
+      p.fillRect(-6, -15, 5, 22);
+      p.fillRect(20, -16, 7, 24);
+      p.restore();
+      // Spoked wheel
+      p.fillStyle = "#3b231b";
+      p.beginPath();
+      p.arc(-6, 16, 12, 0, Math.PI * 2);
+      p.fill();
+      p.strokeStyle = "#f5b942";
+      p.lineWidth = 2;
+      p.stroke();
+      // Fuse spark
+      p.fillStyle = "#f97316";
+      p.beginPath();
+      p.arc(-22, -4, 4.5, 0, Math.PI * 2);
+      p.fill();
+      p.fillStyle = "#fff3b0";
+      p.beginPath();
+      p.arc(-22, -4, 2, 0, Math.PI * 2);
+      p.fill();
+    }
+    p.restore();
+  }
+
+  function renderStoryScene() {
+    const scene = storyQueue[storyIndex];
+    if (!scene) return;
+    const isLast = storyIndex === storyQueue.length - 1;
+    document.getElementById("story-numeral").textContent = scene.isPrologue ? "✺" : chapter.numeral;
+    document.getElementById("story-tag").textContent = `${scene.speaker}${tapasya ? " · Tapasya Mode" : ""}`;
+    document.getElementById("story-title").textContent = scene.title;
+    const diffEl = document.getElementById("story-difficulty");
+    if (scene.isPrologue) {
+      diffEl.classList.add("hidden");
+    } else {
+      diffEl.classList.remove("hidden");
+      diffEl.textContent = `Difficulty: ${chapter.difficulty}`;
+      diffEl.className = `difficulty-pill${chapter.brutal ? " brutal" : ""}`;
+    }
+    document.getElementById("story-text").textContent = scene.text;
+    document.getElementById("story-quote").textContent = scene.quote || "";
+    renderStoryPortrait(scene.portrait || "tara");
+
+    // Progress dots
+    if (storyDots) {
+      storyDots.innerHTML = "";
+      storyQueue.forEach((_, i) => {
+        const dot = document.createElement("span");
+        dot.className = `story-dot${i === storyIndex ? " active" : ""}`;
+        storyDots.appendChild(dot);
+      });
+    }
+
+    if (btnStoryBack) btnStoryBack.classList.toggle("hidden", storyIndex === 0);
+    btnStoryGo.textContent = isLast ? "Enter Chapter" : "Continue →";
+  }
+
+  function showStoryIntro(includePrologue = false) {
     mode = "story";
     hideAllOverlays();
     hud.classList.add("hidden");
-    document.getElementById("story-numeral").textContent = chapter.numeral;
-    document.getElementById("story-tag").textContent = `Chapter ${chapter.numeral}${tapasya ? " · Tapasya Mode" : ""}`;
-    document.getElementById("story-title").textContent = chapter.title;
-    const diffEl = document.getElementById("story-difficulty");
-    diffEl.textContent = `Difficulty: ${chapter.difficulty}`;
-    diffEl.className = `difficulty-pill${chapter.brutal ? " brutal" : ""}`;
-    document.getElementById("story-text").textContent = chapter.storyIntro;
-    document.getElementById("story-quote").textContent = chapter.storyQuote;
+    bossHud.classList.add("hidden");
+    touchControls.classList.add("hidden");
+
+    const prologue =
+      includePrologue && typeof PROLOGUE_SCENES !== "undefined"
+        ? PROLOGUE_SCENES.map((s) => ({ ...s, isPrologue: true }))
+        : [];
+    const chScenes =
+      chapter.storyScenes && chapter.storyScenes.length > 0
+        ? chapter.storyScenes.map((s) => ({ ...s, isPrologue: false }))
+        : [
+            {
+              speaker: `Chapter ${chapter.numeral}`,
+              title: chapter.title,
+              portrait: "tara",
+              text: chapter.storyIntro,
+              quote: chapter.storyQuote,
+              isPrologue: false,
+            },
+          ];
+
+    storyQueue = prologue.concat(chScenes);
+    storyIndex = 0;
+    renderStoryScene();
     storyOverlay.classList.remove("hidden");
+  }
+
+  function advanceStory() {
+    if (storyIndex < storyQueue.length - 1) {
+      storyIndex++;
+      renderStoryScene();
+    } else {
+      startPlaying();
+    }
+  }
+
+  function prevStory() {
+    if (storyIndex > 0) {
+      storyIndex--;
+      renderStoryScene();
+    }
   }
 
   function startPlaying() {
@@ -2099,127 +2529,470 @@
     ctx.save();
     ctx.translate(e.x, e.y);
 
+    // Subtle ground contact shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+    ctx.beginPath();
+    ctx.ellipse(0, 1, e.type === "cannon" ? 22 : 14, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     if (e.type === "cannon") {
-      ctx.fillStyle = "#4d2f24";
-      ctx.fillRect(-18, -14, 36, 14);
+      // Stacked iron cannonballs behind carriage
+      const stackX = -e.dir * 22;
+      ctx.fillStyle = "#1d1924";
+      ctx.beginPath();
+      ctx.arc(stackX, -4, 4, 0, Math.PI * 2);
+      ctx.arc(stackX - e.dir * 7, -4, 4, 0, Math.PI * 2);
+      ctx.arc(stackX - e.dir * 3.5, -10, 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Reinforced wooden carriage frame
+      ctx.fillStyle = "#523226";
+      ctx.fillRect(-19, -15, 38, 12);
+      ctx.fillStyle = "#704533";
+      ctx.fillRect(-17, -14, 34, 4);
+      ctx.strokeStyle = "#2b1914";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-19, -15, 38, 12);
+
+      // Barrel with cast-bronze reinforcing bands & flared muzzle
+      const recoil = e.flash > 0 ? -e.dir * 4 : 0;
       ctx.save();
-      ctx.translate(0, -18);
+      ctx.translate(recoil, -20);
       ctx.rotate(e.dir === 1 ? -0.35 : Math.PI + 0.35);
-      ctx.fillStyle = e.flash > 0 ? "#fff" : "#2c2836";
-      ctx.fillRect(-6, -8, 28, 16);
+      ctx.fillStyle = e.flash > 0 ? "#ffffff" : "#2f2938";
+      ctx.beginPath();
+      ctx.moveTo(-10, -8.5);
+      ctx.lineTo(22, -6.5);
+      ctx.lineTo(24, 6.5);
+      ctx.lineTo(-10, 8.5);
+      ctx.closePath();
+      ctx.fill();
+      // Breech knob
+      ctx.beginPath();
+      ctx.arc(-12, 0, 4, 0, Math.PI * 2);
+      ctx.fill();
+      // Brass bands & flared muzzle
+      ctx.fillStyle = "#e09f3e";
+      ctx.fillRect(-4, -8.8, 3.5, 17.6);
+      ctx.fillRect(8, -7.8, 3.5, 15.6);
       ctx.fillStyle = "#f5b942";
-      ctx.fillRect(16, -9, 5, 18);
+      ctx.fillRect(19, -8.8, 5, 17.6);
       ctx.restore();
-      if (e.telegraph > 0) {
-        ctx.fillStyle = `rgba(255, 120, 60, ${e.telegraph})`;
+
+      // Spoked wooden wheel with iron rim
+      ctx.fillStyle = "#3a221a";
+      ctx.beginPath();
+      ctx.arc(0, -8, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#d99259";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.strokeStyle = "#9c623d";
+      ctx.lineWidth = 1.2;
+      for (let i = 0; i < 4; i++) {
+        const a = (i * Math.PI) / 4;
         ctx.beginPath();
-        ctx.arc(e.dir * 20, -24, 5 + e.telegraph * 6, 0, Math.PI * 2);
+        ctx.moveTo(Math.cos(a) * -7, -8 + Math.sin(a) * -7);
+        ctx.lineTo(Math.cos(a) * 7, -8 + Math.sin(a) * 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "#f5b942";
+      ctx.beginPath();
+      ctx.arc(0, -8, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Fuse glow / muzzle telegraph
+      if (e.telegraph > 0) {
+        ctx.fillStyle = `rgba(255, 140, 50, ${0.4 + e.telegraph * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(e.dir * 22, -26, 5 + e.telegraph * 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fff6cc";
+        ctx.beginPath();
+        ctx.arc(e.dir * 22, -26, 2.5 + e.telegraph * 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
       return;
     }
 
-    const tint = e.flash > 0 ? "#ffffff" : e.type === "sipahi" ? "#9e2a2b" : "#3a3556";
-    // Legs
-    ctx.fillStyle = "#2b1c1f";
-    ctx.fillRect(-8, -14, 6, 14);
-    ctx.fillRect(2, -14, 6, 14);
-    // Tunic / Armor
-    ctx.fillStyle = tint;
-    ctx.fillRect(-11, -34, 22, 22);
-    // Rajput Turban
-    ctx.fillStyle = e.type === "sipahi" ? "#d97706" : "#b8323e";
-    ctx.beginPath();
-    ctx.arc(0, -39, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f5d7a0";
-    ctx.fillRect(-5, -37, 10, 6);
+    const walk = Math.sin(worldTime * 8 + e.x * 0.05) * (e.type === "sipahi" ? 3.5 : 0);
+    const bob = e.type === "sipahi" ? Math.abs(Math.sin(worldTime * 8 + e.x * 0.05)) * 1.6 : Math.sin(worldTime * 3 + e.x) * 1.1;
 
-    // Weapon
-    ctx.strokeStyle = e.telegraph > 0.1 ? "#ff6b6b" : "#e5e7eb";
-    ctx.lineWidth = 3;
+    ctx.save();
+    ctx.scale(e.dir, 1);
+    ctx.translate(0, -bob);
+
+    // Back leg / boot
+    ctx.strokeStyle = "#221518";
+    ctx.lineWidth = 5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-3, -15);
+    ctx.lineTo(-4 - walk, -1);
+    ctx.stroke();
+
+    // Front leg / boot
+    ctx.strokeStyle = "#2f1d22";
+    ctx.beginPath();
+    ctx.moveTo(4, -15);
+    ctx.lineTo(5 + walk, -1);
+    ctx.stroke();
+
     if (e.type === "sipahi") {
+      // Flowing turban tail behind head
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(-4, -22);
-      ctx.lineTo(e.dir * 26, -24);
+      ctx.moveTo(-7, -40);
+      ctx.quadraticCurveTo(-15, -34 + Math.sin(worldTime * 5) * 2, -16, -24);
       ctx.stroke();
-    } else {
+
+      // Pleated Rajput dhoti skirt
+      ctx.fillStyle = "#ebe0cf";
       ctx.beginPath();
-      ctx.arc(e.dir * 8, -24, 11, e.dir === 1 ? -1.1 : Math.PI - 1.1, e.dir === 1 ? 1.1 : Math.PI + 1.1);
+      ctx.moveTo(-10, -19);
+      ctx.lineTo(10, -19);
+      ctx.lineTo(12, -10);
+      ctx.lineTo(-12, -10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Layered crimson-iron cuirass
+      ctx.fillStyle = e.flash > 0 ? "#ffffff" : "#962426";
+      ctx.beginPath();
+      ctx.moveTo(-11, -34);
+      ctx.lineTo(11, -34);
+      ctx.lineTo(10, -18);
+      ctx.lineTo(-10, -18);
+      ctx.closePath();
+      ctx.fill();
+      // Gold waist sash & shoulder trim
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(-10.5, -21, 21, 3.5);
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-9, -34);
+      ctx.lineTo(9, -22);
+      ctx.stroke();
+
+      // Head + Rajput moustache
+      ctx.fillStyle = "#e3b48c";
+      ctx.beginPath();
+      ctx.arc(0, -39, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1c1215";
+      ctx.fillRect(2.5, -41, 2.2, 1.8);
+      ctx.strokeStyle = "#1c1215";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-1, -36);
+      ctx.quadraticCurveTo(3.5, -38.5, 7.5, -35);
+      ctx.stroke();
+
+      // Ornate saffron pagri turban + gold kalgi brooch
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.ellipse(0, -45, 10.5, 6.2, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#fde68a";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      pArc(ctx, -8, -44, 0, -49, 8, -44);
+      ctx.stroke();
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(1, -52, 3, 5);
+
+      // Curved talwar blade (pulls back during lunge telegraph)
+      ctx.save();
+      ctx.translate(4, -26);
+      ctx.rotate(e.telegraph > 0.1 ? -0.42 : 0.05);
+      ctx.strokeStyle = e.telegraph > 0.1 ? "#ff9248" : "#e5e7eb";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-2, 2);
+      ctx.quadraticCurveTo(16, -2, 26, -7);
+      ctx.stroke();
+      ctx.fillStyle = "#f5b942";
+      ctx.fillRect(-3, -2, 4, 6);
+      ctx.restore();
+
+      // Painted round dhal shield with brass bosses
+      ctx.fillStyle = "#4d2320";
+      ctx.beginPath();
+      ctx.arc(-8, -25, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = "#f5b942";
+      ctx.beginPath();
+      ctx.arc(-8, -25, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Quiver of feathered fire-arrows on back
+      ctx.save();
+      ctx.translate(-8, -32);
+      ctx.rotate(-0.35);
+      ctx.fillStyle = "#5b3222";
+      ctx.fillRect(-3, -8, 6, 18);
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(-2.5, -11, 2, 4);
+      ctx.fillRect(0.5, -10.5, 2, 4);
+      ctx.restore();
+
+      // Indigo-maroon armored vest
+      ctx.fillStyle = e.flash > 0 ? "#ffffff" : "#342f52";
+      ctx.beginPath();
+      ctx.moveTo(-10, -34);
+      ctx.lineTo(10, -34);
+      ctx.lineTo(9, -15);
+      ctx.lineTo(-9, -15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#b8323e";
+      ctx.fillRect(-9.5, -20, 19, 4);
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(-9, -33, 18, 13);
+
+      // Head + short beard
+      ctx.fillStyle = "#dfb28c";
+      ctx.beginPath();
+      ctx.arc(0, -39, 7.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1d1624";
+      ctx.beginPath();
+      ctx.arc(1, -37, 6.2, 0.25, Math.PI * 0.9);
+      ctx.fill();
+      ctx.fillRect(2.5, -41, 2.2, 1.8);
+
+      // Wrapped crimson turban with fluttering tail
+      ctx.strokeStyle = "#881f2c";
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-8, -42);
+      ctx.quadraticCurveTo(-15, -38, -16, -30);
+      ctx.stroke();
+      ctx.fillStyle = "#a82a3b";
+      ctx.beginPath();
+      ctx.ellipse(0, -45, 9.8, 5.8, -0.05, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#f5b942";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      pArc(ctx, -7, -44, 0, -48, 7, -44);
+      ctx.stroke();
+
+      // Recurved brass-tipped bow + taut string + burning arrow
+      ctx.strokeStyle = "#d99259";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(7, -25, 13, -1.12, 1.12);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,245,220,0.65)";
+      ctx.lineWidth = 1;
+      const pull = e.telegraph > 0 ? 5 * e.telegraph : 0;
+      ctx.beginPath();
+      ctx.moveTo(12, -36);
+      ctx.lineTo(10 - pull, -25);
+      ctx.lineTo(12, -14);
       ctx.stroke();
       if (e.telegraph > 0) {
-        ctx.fillStyle = `rgba(255, 190, 90, ${e.telegraph})`;
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.arc(e.dir * 16, -24, 4 + e.telegraph * 5, 0, Math.PI * 2);
+        ctx.moveTo(10 - pull, -25);
+        ctx.lineTo(22, -25);
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 165, 60, ${0.45 + e.telegraph * 0.55})`;
+        ctx.beginPath();
+        ctx.arc(22, -25, 3.5 + e.telegraph * 4, 0, Math.PI * 2);
         ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // Subtle HP pips when damaged
+    if (e.maxHp && e.hp < e.maxHp) {
+      const pipW = 6;
+      const gap = 3;
+      const totalW = e.maxHp * pipW + (e.maxHp - 1) * gap;
+      for (let i = 0; i < e.maxHp; i++) {
+        ctx.fillStyle = i < e.hp ? "#f97316" : "rgba(255,255,255,0.22)";
+        ctx.fillRect(-totalW / 2 + i * (pipW + gap), -58, pipW, 3);
       }
     }
 
     ctx.restore();
   }
 
+  function pArc(c, x1, y1, cx, cy, x2, y2) {
+    c.moveTo(x1, y1);
+    c.quadraticCurveTo(cx, cy, x2, y2);
+  }
+
   function drawBoss(b) {
     ctx.save();
     ctx.translate(b.x, b.y);
 
+    // Ground shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.36)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 28, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     // Enraged aura in Phase 2
     if (b.phase === 2) {
-      const g = ctx.createRadialGradient(0, -32, 8, 0, -32, 58);
-      g.addColorStop(0, "rgba(220, 38, 38, 0.45)");
+      const g = ctx.createRadialGradient(0, -34, 8, 0, -34, 68);
+      g.addColorStop(0, "rgba(239, 68, 68, 0.45)");
+      g.addColorStop(0.55, "rgba(245, 158, 11, 0.2)");
       g.addColorStop(1, "transparent");
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, -32, 58, 0, Math.PI * 2);
+      ctx.arc(0, -34, 68, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Telegraph ring
     if (b.state.startsWith("telegraph")) {
-      ctx.strokeStyle = "rgba(255, 100, 80, 0.85)";
+      ctx.strokeStyle = "rgba(255, 110, 80, 0.9)";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, -34, 44 + Math.sin(worldTime * 30) * 6, 0, Math.PI * 2);
+      ctx.arc(0, -36, 48 + Math.sin(worldTime * 30) * 6, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Cape
-    ctx.fillStyle = b.phase === 2 ? "#7f1d1d" : "#581c28";
+    ctx.save();
+    ctx.scale(b.dir, 1);
+
+    // Dynamic billowing royal cape
+    const capeWave = Math.sin(worldTime * (b.phase === 2 ? 12 : 6)) * 6;
+    ctx.fillStyle = b.phase === 2 ? "#8b1a20" : "#5e1824";
     ctx.beginPath();
-    ctx.moveTo(-b.dir * 8, -50);
-    ctx.lineTo(-b.dir * 34, -4);
-    ctx.lineTo(-b.dir * 8, -8);
+    ctx.moveTo(-10, -52);
+    ctx.quadraticCurveTo(-30, -34 + capeWave * 0.4, -42, -6 + capeWave * 0.2);
+    ctx.lineTo(-10, -10);
     ctx.closePath();
     ctx.fill();
-
-    // Heavy Armor Body
-    ctx.fillStyle = b.flash > 0 ? "#ffffff" : "#2f2536";
-    ctx.fillRect(-18, -52, 36, 42);
     ctx.strokeStyle = "#f5b942";
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-18, -52, 36, 42);
-
-    // Legs
-    ctx.fillStyle = "#1c1522";
-    ctx.fillRect(-14, -14, 10, 14);
-    ctx.fillRect(4, -14, 10, 14);
-
-    // Royal Crowned Turban
-    ctx.fillStyle = "#b8323e";
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.arc(0, -58, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#f5b942";
-    ctx.fillRect(-6, -74, 12, 8);
-
-    // Great Talwar Blade
-    ctx.strokeStyle = b.state === "dash" ? "#ff9b54" : "#f3f4f6";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(b.dir * 8, -32);
-    ctx.quadraticCurveTo(b.dir * 34, -48, b.dir * 48, -22);
+    ctx.moveTo(-42, -6 + capeWave * 0.2);
+    ctx.lineTo(-10, -10);
     ctx.stroke();
 
+    // Heavy armored greaves
+    const stride = b.state === "dash" ? 8 : Math.sin(worldTime * 5) * 2;
+    ctx.fillStyle = "#1f1726";
+    ctx.fillRect(-13 - stride * 0.4, -16, 10, 16);
+    ctx.fillRect(4 + stride * 0.4, -16, 10, 16);
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(-13 - stride * 0.4, -6, 10, 2.5);
+    ctx.fillRect(4 + stride * 0.4, -6, 10, 2.5);
+
+    // Studded armored skirt / pteruges
+    ctx.fillStyle = "#4d1f28";
+    ctx.fillRect(-19, -22, 38, 9);
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(-19, -22, 38, 9);
+
+    // Heavy dark iron & gold-trimmed cuirass
+    ctx.fillStyle = b.flash > 0 ? "#ffffff" : "#2f2438";
+    ctx.beginPath();
+    ctx.moveTo(-19, -52);
+    ctx.lineTo(19, -52);
+    ctx.lineTo(16, -21);
+    ctx.lineTo(-16, -21);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Chest sun-crest medallion
+    ctx.fillStyle = b.phase === 2 ? "#fb923c" : "#f5b942";
+    ctx.beginPath();
+    ctx.arc(2, -37, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spiked shoulder pauldrons
+    ctx.fillStyle = "#3f304a";
+    ctx.beginPath();
+    ctx.arc(-18, -46, 9, Math.PI * 0.7, Math.PI * 1.9);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(18, -46, 9, Math.PI * 1.1, Math.PI * 0.3);
+    ctx.fill();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Head, stern beard, moustache & blazing eyes
+    ctx.fillStyle = "#dda980";
+    ctx.beginPath();
+    ctx.arc(0, -59, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#1b1218";
+    ctx.beginPath();
+    ctx.arc(1, -56, 9.5, 0.15, Math.PI * 0.92);
+    ctx.fill();
+    ctx.strokeStyle = "#181014";
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(-4, -56);
+    ctx.quadraticCurveTo(2, -60, 10, -55);
+    ctx.stroke();
+    ctx.fillStyle = b.phase === 2 ? "#ff6b6b" : "#fde047";
+    ctx.fillRect(2, -62, 4, 2.5);
+
+    // Grand Royal Crimson Pagri + Sarpech Crown + Feather Plume
+    ctx.fillStyle = "#b42434";
+    ctx.beginPath();
+    ctx.ellipse(0, -68, 15, 9.5, -0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    pArc(ctx, -13, -67, 0, -73, 13, -67);
+    ctx.stroke();
+    // Gold sarpech jewel
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(1, -80, 9, 9);
+    // Feather plume
+    ctx.fillStyle = b.phase === 2 ? "#fde047" : "#fff3d6";
+    ctx.beginPath();
+    ctx.moveTo(4, -78);
+    ctx.quadraticCurveTo(-12, -92, -16, -74);
+    ctx.quadraticCurveTo(-4, -74, 4, -78);
+    ctx.fill();
+
+    // Great Talwar Blade with ornate gold basket hilt
+    ctx.save();
+    ctx.translate(10, -32);
+    const bladeAng = b.state === "dash" ? -0.1 : b.state.startsWith("telegraph") ? -0.7 : -0.25;
+    ctx.rotate(bladeAng);
+    if (b.state === "dash" || b.phase === 2) {
+      ctx.shadowColor = "#f97316";
+      ctx.shadowBlur = 14;
+    }
+    ctx.strokeStyle = b.state === "dash" ? "#ffbe6b" : "#f3f4f6";
+    ctx.lineWidth = 5.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(26, -12, 46, 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#f5b942";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.restore();
     ctx.restore();
   }
 
@@ -2272,11 +3045,11 @@
   function drawPlayer() {
     if (player.invuln > 0 && Math.floor(worldTime * 16) % 2 === 0) return;
 
-    // Flowing saffron dupatta scarf
-    ctx.strokeStyle = "#f06d2f";
-    ctx.lineWidth = 5;
+    // Flowing dual-ribbon saffron dupatta scarf with gold trim
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+    ctx.strokeStyle = "#f06d2f";
+    ctx.lineWidth = 6;
     ctx.beginPath();
     for (let i = 0; i < player.scarf.length; i++) {
       const s = player.scarf[i];
@@ -2285,69 +3058,184 @@
     }
     ctx.stroke();
 
+    // Gold border ribbon running along dupatta edge
+    ctx.strokeStyle = "#fde08d";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 0; i < player.scarf.length; i++) {
+      const s = player.scarf[i];
+      if (i === 0) ctx.moveTo(s.x, s.y - 2);
+      else ctx.lineTo(s.x, s.y - 2);
+    }
+    ctx.stroke();
+
     ctx.save();
     const cx = player.x + player.w / 2;
     const cy = player.y + player.h / 2;
     ctx.translate(cx, cy);
 
-    // Subtle dash after-glow
-    if (player.dashTimer > 0) {
-      ctx.fillStyle = "rgba(245, 158, 11, 0.35)";
+    // Subtle ground contact shadow when grounded
+    if (player.grounded) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
       ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.ellipse(0, 21, 13, 3.5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
+    // Dash ember after-glow
+    if (player.dashTimer > 0) {
+      const dg = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+      dg.addColorStop(0, "rgba(255, 225, 130, 0.6)");
+      dg.addColorStop(0.55, "rgba(249, 115, 22, 0.35)");
+      dg.addColorStop(1, "transparent");
+      ctx.fillStyle = dg;
+      ctx.beginPath();
+      ctx.arc(0, 0, 30, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Dynamic lean based on speed / dash
+    const tilt = player.dashTimer > 0 ? player.dir * 0.28 : clamp(player.vx / 1400, -0.14, 0.14);
+    ctx.rotate(tilt);
+
     // Running leg swing
-    const legSwing = player.grounded && Math.abs(player.vx) > 20 ? Math.sin(player.runCycle) * 7 : 0;
+    const isMoving = player.grounded && Math.abs(player.vx) > 20;
+    const legSwing = isMoving ? Math.sin(player.runCycle) * 7.5 : player.grounded ? 0 : player.vy < 0 ? 4 : -3;
+
+    // Back leg + boot + gold anklet
     ctx.strokeStyle = "#2b1622";
     ctx.lineWidth = 5;
+    ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(-4, 6);
-    ctx.lineTo(-4 + legSwing, 20);
-    ctx.moveTo(4, 6);
-    ctx.lineTo(4 - legSwing, 20);
+    ctx.moveTo(-3.5, 6);
+    ctx.lineTo(-4.5 - legSwing, 20);
+    ctx.stroke();
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(-6.5 - legSwing, 16, 4.5, 2);
+
+    // Front leg + boot + gold anklet
+    ctx.strokeStyle = "#3a1e2e";
+    ctx.beginPath();
+    ctx.moveTo(3.5, 6);
+    ctx.lineTo(4.5 + legSwing, 20);
+    ctx.stroke();
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(2.5 + legSwing, 16, 4.5, 2);
+
+    // Flared Rajput angrakha hem
+    ctx.fillStyle = "#912330";
+    ctx.beginPath();
+    ctx.moveTo(-9, 3);
+    ctx.lineTo(9, 3);
+    ctx.lineTo(12, 11);
+    ctx.lineTo(-12, 11);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crimson & gold acrobat tunic
+    ctx.fillStyle = "#c03242";
+    ctx.beginPath();
+    ctx.moveTo(-8.5, -10);
+    ctx.lineTo(8.5, -10);
+    ctx.lineTo(9, 5);
+    ctx.lineTo(-9, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Gold sash & diagonal baldric
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(-9.2, 2.5, 18.4, 3.2);
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-6 * player.dir, -9.5);
+    ctx.lineTo(6 * player.dir, 2.5);
     ctx.stroke();
 
-    // Crimson-gold acrobat tunic
-    ctx.fillStyle = "#b8323e";
-    ctx.fillRect(-9, -10, 18, 20);
-    ctx.fillStyle = "#f5b942";
-    ctx.fillRect(-9, 3, 18, 4);
-
-    // Head + hair bun
+    // Head + braided hair bun + gold pin / maang tikka + bindi
     ctx.fillStyle = "#f0c8a0";
     ctx.beginPath();
-    ctx.arc(0, -16, 7.5, 0, Math.PI * 2);
+    ctx.arc(0, -16.5, 7.6, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = "#1c1218";
+    // Hair bun behind head
+    ctx.fillStyle = "#1b1117";
     ctx.beginPath();
-    ctx.arc(-player.dir * 3, -18, 6.5, Math.PI * 0.8, Math.PI * 2.1);
+    ctx.arc(-player.dir * 7.5, -17.5, 4.2, 0, Math.PI * 2);
     ctx.fill();
-    // Glowing eye highlight
+    // Hair crown
+    ctx.beginPath();
+    ctx.arc(0, -18, 7.8, Math.PI * 0.85, Math.PI * 2.15);
+    ctx.fill();
+    // Gold hair pin
+    ctx.strokeStyle = "#f5b942";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-player.dir * 10, -21);
+    ctx.lineTo(-player.dir * 4, -15);
+    ctx.stroke();
+    // Bindi dot
+    ctx.fillStyle = "#b8323e";
+    ctx.beginPath();
+    ctx.arc(player.dir * 3.5, -19.5, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    // Expressive glowing eye
+    ctx.fillStyle = "#1b1117";
+    ctx.fillRect(player.dir * 2.8 - 1, -17.5, 2.4, 2.2);
     ctx.fillStyle = "#fff8d6";
-    ctx.fillRect(player.dir * 3 - 1, -17, 2.5, 2.5);
+    ctx.fillRect(player.dir * 3.4 - 0.5, -17.5, 1.2, 1.2);
+
+    // Held Agni Kataar dagger at ready (glows bright when dash is charged)
+    ctx.save();
+    ctx.translate(player.dir * 8, -2);
+    ctx.rotate(player.dir === 1 ? 0.12 : Math.PI - 0.12);
+    if (player.canDash && player.dashCooldown <= 0) {
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 8;
+    }
+    ctx.fillStyle = "#f3f4f6";
+    ctx.beginPath();
+    ctx.moveTo(0, -2);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(0, 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = "#f5b942";
+    ctx.fillRect(-2, -3.5, 2.5, 7);
+    ctx.restore();
 
     ctx.restore();
 
-    // Kataar fire-crescent slash visual
+    // Layered Kataar fire-crescent slash visual
     if (player.slashTimer > 0) {
       const box = getSlashBox();
       const scx = box.x + box.w / 2;
       const scy = box.y + box.h / 2;
       ctx.save();
       ctx.translate(scx, scy);
-      ctx.strokeStyle = "#fff3b0";
-      ctx.lineWidth = 6;
       ctx.shadowColor = "#f97316";
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 18;
+      // Outer fiery arc
+      ctx.strokeStyle = "rgba(249, 115, 22, 0.85)";
+      ctx.lineWidth = 10;
       ctx.beginPath();
       if (player.slashDir.y > 0.5) {
-        ctx.arc(0, -12, 26, 0.2, Math.PI - 0.2);
+        ctx.arc(0, -12, 27, 0.15, Math.PI - 0.15);
       } else if (player.slashDir.x >= 0) {
-        ctx.arc(-14, 0, 28, -1.15, 1.15);
+        ctx.arc(-14, 0, 29, -1.2, 1.2);
       } else {
-        ctx.arc(14, 0, 28, Math.PI - 1.15, Math.PI + 1.15);
+        ctx.arc(14, 0, 29, Math.PI - 1.2, Math.PI + 1.2);
+      }
+      ctx.stroke();
+      // White-gold inner blade arc
+      ctx.strokeStyle = "#fff8c7";
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      if (player.slashDir.y > 0.5) {
+        ctx.arc(0, -12, 26, 0.22, Math.PI - 0.22);
+      } else if (player.slashDir.x >= 0) {
+        ctx.arc(-14, 0, 28, -1.1, 1.1);
+      } else {
+        ctx.arc(14, 0, 28, Math.PI - 1.1, Math.PI + 1.1);
       }
       ctx.stroke();
       ctx.restore();
@@ -2399,9 +3287,17 @@
   window.addEventListener("keydown", (e) => {
     const code = e.code;
 
-    if (mode === "story" && (code === "Space" || code === "Enter")) {
-      e.preventDefault();
-      startPlaying();
+    if (mode === "story") {
+      if (code === "Space" || code === "Enter" || code === "ArrowRight") {
+        e.preventDefault();
+        advanceStory();
+        return;
+      }
+      if (code === "ArrowLeft" || code === "Backspace") {
+        e.preventDefault();
+        prevStory();
+        return;
+      }
       return;
     }
 
@@ -2484,21 +3380,20 @@
   btnPlay.addEventListener("click", () => {
     AgniAudio.startDrone();
     loadChapter(0, true);
-    showStoryIntro();
+    showStoryIntro(true);
   });
   btnLevels.addEventListener("click", showLevelSelect);
   btnLevelsBack.addEventListener("click", showTitle);
-  btnStoryGo.addEventListener("click", startPlaying);
-  storyOverlay.addEventListener("click", (e) => {
-    if (e.target === storyOverlay) startPlaying();
-  });
+  if (btnStoryBack) btnStoryBack.addEventListener("click", prevStory);
+  btnStoryGo.addEventListener("click", advanceStory);
+  if (btnStorySkip) btnStorySkip.addEventListener("click", startPlaying);
   btnNextLevel.addEventListener("click", () => {
     loadChapter(chapterIdx + 1, false);
-    showStoryIntro();
+    showStoryIntro(false);
   });
   btnRetryLevel.addEventListener("click", () => {
     loadChapter(chapterIdx, false);
-    startPlaying();
+    showStoryIntro(false);
   });
   btnMute.addEventListener("click", () => {
     const m = AgniAudio.toggleMute();
@@ -2518,7 +3413,7 @@
   btnPauseTitle.addEventListener("click", showTitle);
   btnVicReplay.addEventListener("click", () => {
     loadChapter(0, true);
-    showStoryIntro();
+    showStoryIntro(true);
   });
   btnVicTitle.addEventListener("click", showTitle);
 
