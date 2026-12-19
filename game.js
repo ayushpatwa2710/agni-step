@@ -176,6 +176,7 @@
   let lastSpoken = null;
   let activeUtterance = null; // Prevent Chromium GC of active utterance
   let speakTimer = null;
+  let speakSessionId = 0;
   let cachedVoices = [];
 
   function setNarrateStatus(msg) {
@@ -207,6 +208,7 @@
   }
 
   function stopNarration() {
+    speakSessionId++;
     if (speakTimer) {
       clearTimeout(speakTimer);
       speakTimer = null;
@@ -223,25 +225,67 @@
     AgniAudio.setDroneDuck(false);
   }
 
+  function scoreVoice(v, lang) {
+    const name = (v.name || "").toLowerCase();
+    const vlang = (v.lang || "").toLowerCase();
+    let score = 0;
+
+    // Language match
+    if (lang === "hi") {
+      if (vlang === "hi-in") score += 100;
+      else if (vlang.startsWith("hi")) score += 80;
+      else return -1;
+    } else {
+      if (vlang === "en-in") score += 100;
+      else if (vlang === "en-gb") score += 90;
+      else if (vlang === "en-us") score += 85;
+      else if (vlang.startsWith("en")) score += 70;
+      else return -1;
+    }
+
+    // Prefer smoother, higher-quality voices over compact/novelty voices
+    if (/natural|neural|online|enhanced|premium/.test(name)) score += 40;
+    if (/google/.test(name)) score += 32;
+    if (/lekha|rishi|veena|samantha|daniel|karen|moira|tessa|serena/.test(name)) score += 22;
+    if (/compact|espeak|festival|novelty|albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|jester|organ|superstar|trinoids|whisper|wobble|zarvox/.test(name)) score -= 50;
+    return score;
+  }
+
   function pickVoice(lang) {
     if (!window.speechSynthesis) return null;
     refreshVoices();
     const voices = cachedVoices;
     if (!voices.length) return null;
-    if (lang === "hi") {
-      return (
-        voices.find((v) => v.lang && v.lang.toLowerCase() === "hi-in") ||
-        voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("hi")) ||
-        null
-      );
+    let best = null;
+    let bestScore = -1;
+    for (const v of voices) {
+      const s = scoreVoice(v, lang);
+      if (s > bestScore) {
+        bestScore = s;
+        best = v;
+      }
     }
-    return (
-      voices.find((v) => v.lang && v.lang.toLowerCase() === "en-in") ||
-      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en-gb")) ||
-      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en-us")) ||
-      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) ||
-      null
-    );
+    return best;
+  }
+
+  function cleanForSpeech(raw) {
+    return (raw || "")
+      .replace(/[“”"‘’']/g, "")
+      .replace(/[—–]/g, ", ")
+      .replace(/·/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function splitIntoSentences(text) {
+    const cleaned = cleanForSpeech(text);
+    if (!cleaned) return [];
+    // Split on English period/question/exclamation and Hindi purna viram (।)
+    const parts = cleaned
+      .split(/(?<=[.!?।])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return parts.length ? parts : [cleaned];
   }
 
   function updateStoryControlsUI() {
@@ -272,17 +316,29 @@
       return;
     }
 
-    // Small delay after cancel() avoids a Chromium bug where the new utterance is dropped
-    speakTimer = setTimeout(() => {
-      speakTimer = null;
-      if (!narrateEnabled || AgniAudio.isMuted()) return;
+    const sentences = splitIntoSentences(text);
+    if (!sentences.length) return;
+    const session = speakSessionId;
+
+    const speakNext = (idx) => {
+      if (session !== speakSessionId || !narrateEnabled || AgniAudio.isMuted()) return;
+      if (idx >= sentences.length) {
+        activeUtterance = null;
+        if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+        AgniAudio.setDroneDuck(false);
+        return;
+      }
+
       try {
         const synth = window.speechSynthesis;
         if (synth.paused) synth.resume();
 
-        const utter = new SpeechSynthesisUtterance(text);
+        const utter = new SpeechSynthesisUtterance(sentences[idx]);
         activeUtterance = utter;
         utter.volume = 1;
+        // Keep pitch at natural 1.0 and rate near 1.0 to avoid robotic jitter/stutter
+        utter.pitch = 1.0;
+        utter.rate = lang === "hi" ? 0.96 : 0.98;
 
         const voice = pickVoice(lang);
         if (voice) {
@@ -290,40 +346,22 @@
           utter.lang = voice.lang;
         } else {
           utter.lang = lang === "hi" ? "hi-IN" : "en-US";
-          if (lang === "hi" && cachedVoices.length > 0) {
+          if (lang === "hi" && cachedVoices.length > 0 && idx === 0) {
             setNarrateStatus("No Hindi voice installed on this device — add one in System Settings or switch to EN.");
           }
         }
 
-        // Subtle character voice tuning
-        if (portrait === "vikram") {
-          utter.pitch = 0.84;
-          utter.rate = lang === "hi" ? 0.92 : 0.9;
-        } else if (portrait === "tara") {
-          utter.pitch = 1.05;
-          utter.rate = lang === "hi" ? 0.98 : 0.96;
-        } else if (portrait === "sipahi" || portrait === "cannon") {
-          utter.pitch = 0.88;
-          utter.rate = lang === "hi" ? 0.94 : 0.92;
-        } else if (portrait === "archer") {
-          utter.pitch = 0.95;
-          utter.rate = lang === "hi" ? 0.95 : 0.94;
-        } else {
-          utter.pitch = 0.94;
-          utter.rate = lang === "hi" ? 0.92 : 0.9;
-        }
-
         utter.onstart = () => {
-          setNarrateStatus("");
+          if (session !== speakSessionId) return;
           if (btnNarrateToggle) btnNarrateToggle.classList.add("speaking");
           AgniAudio.setDroneDuck(true);
         };
         utter.onend = () => {
-          activeUtterance = null;
-          if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
-          AgniAudio.setDroneDuck(false);
+          if (session !== speakSessionId) return;
+          speakTimer = setTimeout(() => speakNext(idx + 1), 90);
         };
         utter.onerror = (ev) => {
+          if (session !== speakSessionId) return;
           activeUtterance = null;
           if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
           AgniAudio.setDroneDuck(false);
@@ -340,7 +378,16 @@
       } catch (_) {
         setNarrateStatus("Click ↻ to play narration.");
       }
-    }, 65);
+    };
+
+    // Small delay after cancel() avoids a Chromium bug where the new utterance is dropped
+    speakTimer = setTimeout(() => speakNext(0), 80);
+  }
+
+  function getVictoryText(lang) {
+    return lang === "hi"
+      ? "राव विक्रम हार गया। तारा ने शीश महल के ऊपर बड़ी आग जला दी। लोगों ने आकर किले के दरवाजे खोल दिए। महाराजा सूर्यदेव आजाद हो गए और सूर्यगढ़ बच गया।"
+      : "Rao Vikram is defeated. Tara climbed to the top of the Sheesh Mahal and lit the big fire. Help arrived, the gates opened, Maharaja Surya Dev is free, and Suryagarh is safe.";
   }
 
   function setStoryLang(lang) {
@@ -356,10 +403,7 @@
       speakStory(outro, storyLang, "beacon");
     } else if (mode === "victory") {
       const vicEl = document.getElementById("victory-story");
-      const vicText =
-        storyLang === "hi"
-          ? "टूटे दर्पणों के बीच राव विक्रम की लौह पताका गिर चुकी है। तारा सुनहरे गुंबद पर चढ़कर अग्नि कटार से राजमशाल प्रज्वलित करती है। एक ही घड़ी में पहाड़ी कबीले खुले द्वारों से भीतर आते हैं, महाराजा सूर्यदेव भोर के प्रकाश में लौटते हैं, और सूर्यगढ़ अमर रहता है।"
-          : "Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal. Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya Dev steps back into dawn's warm light, and Suryagarh endures.";
+      const vicText = getVictoryText(storyLang);
       if (vicEl) vicEl.textContent = vicText;
       speakStory(vicText, storyLang, "beacon");
     }
@@ -1191,8 +1235,8 @@
       : (isHi ? "आगे बढ़ें →" : "Continue →");
     if (btnStorySkip) btnStorySkip.textContent = isHi ? "कथा छोड़ें" : "Skip Story";
 
-    // Speak the current story beat aloud in the chosen language
-    const spoken = quote ? `${title}. ${text} ${quote}` : `${title}. ${text}`;
+    // Speak the story body cleanly without repeating header punctuation
+    const spoken = quote ? `${text} ${quote}` : text;
     speakStory(spoken, storyLang, scene.portrait || "tara");
   }
 
@@ -1288,10 +1332,7 @@
     if (chapterIdx === CHAPTERS.length - 1) {
       mode = "victory";
       const vicEl = document.getElementById("victory-story");
-      const vicText =
-        storyLang === "hi"
-          ? "टूटे दर्पणों के बीच राव विक्रम की लौह पताका गिर चुकी है। तारा सुनहरे गुंबद पर चढ़कर अग्नि कटार से राजमशाल प्रज्वलित करती है। एक ही घड़ी में पहाड़ी कबीले खुले द्वारों से भीतर आते हैं, महाराजा सूर्यदेव भोर के प्रकाश में लौटते हैं, और सूर्यगढ़ अमर रहता है।"
-          : "Rao Vikram's iron banner falls across the shattered mirrors of the Sheesh Mahal. Tara climbs to the golden cupola and ignites the royal signal beacon with the Agni Kataar. Within the hour, hill clans march through the opened gates, Maharaja Surya Dev steps back into dawn's warm light, and Suryagarh endures.";
+      const vicText = getVictoryText(storyLang);
       if (vicEl) vicEl.textContent = vicText;
       document.getElementById("vic-time").textContent = fmtTime(totalTime);
       document.getElementById("vic-deaths").textContent = String(totalDeaths);
