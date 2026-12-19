@@ -511,6 +511,14 @@ html, body {
   transform: rotate(-30deg);
 }
 
+.narrate-status {
+  margin: -4px auto 8px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 210, 140, 0.85);
+  letter-spacing: 0.03em;
+}
+
 .story-hint {
   margin-top: 12px;
   font-family: system-ui, -apple-system, sans-serif;

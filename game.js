@@ -47,6 +47,7 @@
   const btnNarrateToggle = document.getElementById("btn-narrate-toggle");
   const narrateLabel = document.getElementById("narrate-label");
   const btnNarrateReplay = document.getElementById("btn-narrate-replay");
+  const narrateStatus = document.getElementById("narrate-status");
   const btnNextLevel = document.getElementById("btn-next-level");
   const btnRetryLevel = document.getElementById("btn-retry-level");
   const btnMute = document.getElementById("btn-mute");
@@ -173,11 +174,49 @@
   let storyLang = saveData.storyLang || "en";
   let narrateEnabled = saveData.narrateEnabled !== false;
   let lastSpoken = null;
+  let activeUtterance = null; // Prevent Chromium GC of active utterance
+  let speakTimer = null;
+  let cachedVoices = [];
+
+  function setNarrateStatus(msg) {
+    if (!narrateStatus) return;
+    if (!msg) {
+      narrateStatus.textContent = "";
+      narrateStatus.classList.add("hidden");
+    } else {
+      narrateStatus.textContent = msg;
+      narrateStatus.classList.remove("hidden");
+    }
+  }
+
+  function refreshVoices() {
+    if (!window.speechSynthesis) return;
+    try {
+      const list = window.speechSynthesis.getVoices();
+      if (list && list.length) cachedVoices = list;
+    } catch (_) {}
+  }
+
+  if (window.speechSynthesis) {
+    refreshVoices();
+    if ("onvoiceschanged" in window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        refreshVoices();
+      };
+    }
+  }
 
   function stopNarration() {
+    if (speakTimer) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+    activeUtterance = null;
     if (window.speechSynthesis) {
       try {
-        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
       } catch (_) {}
     }
     if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
@@ -186,7 +225,8 @@
 
   function pickVoice(lang) {
     if (!window.speechSynthesis) return null;
-    const voices = window.speechSynthesis.getVoices() || [];
+    refreshVoices();
+    const voices = cachedVoices;
     if (!voices.length) return null;
     if (lang === "hi") {
       return (
@@ -197,6 +237,8 @@
     }
     return (
       voices.find((v) => v.lang && v.lang.toLowerCase() === "en-in") ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en-gb")) ||
+      voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en-us")) ||
       voices.find((v) => v.lang && v.lang.toLowerCase().startsWith("en")) ||
       null
     );
@@ -217,46 +259,88 @@
 
   function speakStory(text, lang, portrait) {
     lastSpoken = { text, lang, portrait };
+    setNarrateStatus("");
     stopNarration();
-    if (!narrateEnabled || AgniAudio.isMuted() || !window.speechSynthesis || !text) return;
-    try {
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = lang === "hi" ? "hi-IN" : "en-IN";
-      const voice = pickVoice(lang);
-      if (voice) utter.voice = voice;
 
-      // Subtle character voice tuning
-      if (portrait === "vikram") {
-        utter.pitch = 0.82;
-        utter.rate = lang === "hi" ? 0.9 : 0.88;
-      } else if (portrait === "tara") {
-        utter.pitch = 1.06;
-        utter.rate = lang === "hi" ? 0.98 : 0.96;
-      } else if (portrait === "sipahi" || portrait === "cannon") {
-        utter.pitch = 0.88;
-        utter.rate = lang === "hi" ? 0.94 : 0.92;
-      } else if (portrait === "archer") {
-        utter.pitch = 0.95;
-        utter.rate = lang === "hi" ? 0.95 : 0.94;
-      } else {
-        utter.pitch = 0.94;
-        utter.rate = lang === "hi" ? 0.92 : 0.9;
+    if (!narrateEnabled || AgniAudio.isMuted() || !text) return;
+    if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") {
+      setNarrateStatus(
+        lang === "hi"
+          ? "इस ब्राउज़र में वॉइस नैरेशन उपलब्ध नहीं है।"
+          : "Voice narration isn't supported in this browser."
+      );
+      return;
+    }
+
+    // Small delay after cancel() avoids a Chromium bug where the new utterance is dropped
+    speakTimer = setTimeout(() => {
+      speakTimer = null;
+      if (!narrateEnabled || AgniAudio.isMuted()) return;
+      try {
+        const synth = window.speechSynthesis;
+        if (synth.paused) synth.resume();
+
+        const utter = new SpeechSynthesisUtterance(text);
+        activeUtterance = utter;
+        utter.volume = 1;
+
+        const voice = pickVoice(lang);
+        if (voice) {
+          utter.voice = voice;
+          utter.lang = voice.lang;
+        } else {
+          utter.lang = lang === "hi" ? "hi-IN" : "en-US";
+          if (lang === "hi" && cachedVoices.length > 0) {
+            setNarrateStatus("No Hindi voice installed on this device — add one in System Settings or switch to EN.");
+          }
+        }
+
+        // Subtle character voice tuning
+        if (portrait === "vikram") {
+          utter.pitch = 0.84;
+          utter.rate = lang === "hi" ? 0.92 : 0.9;
+        } else if (portrait === "tara") {
+          utter.pitch = 1.05;
+          utter.rate = lang === "hi" ? 0.98 : 0.96;
+        } else if (portrait === "sipahi" || portrait === "cannon") {
+          utter.pitch = 0.88;
+          utter.rate = lang === "hi" ? 0.94 : 0.92;
+        } else if (portrait === "archer") {
+          utter.pitch = 0.95;
+          utter.rate = lang === "hi" ? 0.95 : 0.94;
+        } else {
+          utter.pitch = 0.94;
+          utter.rate = lang === "hi" ? 0.92 : 0.9;
+        }
+
+        utter.onstart = () => {
+          setNarrateStatus("");
+          if (btnNarrateToggle) btnNarrateToggle.classList.add("speaking");
+          AgniAudio.setDroneDuck(true);
+        };
+        utter.onend = () => {
+          activeUtterance = null;
+          if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+          AgniAudio.setDroneDuck(false);
+        };
+        utter.onerror = (ev) => {
+          activeUtterance = null;
+          if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
+          AgniAudio.setDroneDuck(false);
+          if (ev && ev.error && ev.error !== "canceled" && ev.error !== "interrupted") {
+            setNarrateStatus(
+              ev.error === "not-allowed"
+                ? "Click ↻ to allow voice narration."
+                : `Voice unavailable (${ev.error}).`
+            );
+          }
+        };
+
+        synth.speak(utter);
+      } catch (_) {
+        setNarrateStatus("Click ↻ to play narration.");
       }
-
-      utter.onstart = () => {
-        if (btnNarrateToggle) btnNarrateToggle.classList.add("speaking");
-        AgniAudio.setDroneDuck(true);
-      };
-      utter.onend = () => {
-        if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
-        AgniAudio.setDroneDuck(false);
-      };
-      utter.onerror = () => {
-        if (btnNarrateToggle) btnNarrateToggle.classList.remove("speaking");
-        AgniAudio.setDroneDuck(false);
-      };
-      window.speechSynthesis.speak(utter);
-    } catch (_) {}
+    }, 65);
   }
 
   function setStoryLang(lang) {
